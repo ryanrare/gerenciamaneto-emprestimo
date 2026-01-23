@@ -38,7 +38,7 @@ POST /api/pagamentos/
 
 ### Documentação
 
-GET /api/docs/
+GET /api/swagger/
 
 ## Executar
 
