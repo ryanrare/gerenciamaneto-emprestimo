@@ -18,7 +18,13 @@ class EmprestimoListCreateAPIView(APIView):
         operation_description="Lista todos os empréstimos do usuário autenticado"
     )
     def get(self, request):
-        emprestimos = Emprestimo.objects.filter(usuario=request.user)
+        emprestimos = (
+            Emprestimo.objects
+            .filter(usuario=request.user)
+            .select_related("usuario")
+            .prefetch_related("pagamentos")
+        )
+
         serializer = EmprestimoSerializer(emprestimos, many=True)
         return Response(serializer.data)
 

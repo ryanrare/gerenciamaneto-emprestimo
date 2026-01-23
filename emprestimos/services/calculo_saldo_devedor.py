@@ -1,22 +1,35 @@
-from decimal import Decimal
 from datetime import date
+from decimal import Decimal
+
 
 def calcular_saldo_devedor(emprestimo):
     """
-    Calcula saldo devedor incluindo:
-    - Juros compostos pro-rata dia
-    - IOF e seguro
-    - Desconta pagamentos feitos
+    Juros compostos pro-rata dia
+    Aplica IOF e seguro
+    Subtrai pagamentos
     """
-    total_pago = sum(p.valor_pago for p in emprestimo.pagamentos.all())
+    valor = Decimal(emprestimo.valor_nominal)
 
-    # Dias desde a solicitação
+    # IOF e seguro
+    valor += Decimal(emprestimo.iof or 0)
+    valor += Decimal(emprestimo.seguro or 0)
+
+    # Dias desde solicitação
     dias = (date.today() - emprestimo.data_solicitacao).days
-    juros_mensal = Decimal(emprestimo.taxa_juros_mensal) / Decimal("100")
-    juros_diario = (1 + juros_mensal) ** (Decimal(dias) / Decimal("30")) - 1
+    if dias < 0:
+        dias = 0
 
-    saldo = Decimal(emprestimo.valor_nominal) * (1 + juros_diario)
-    saldo += Decimal(emprestimo.iof) + Decimal(emprestimo.seguro)
-    saldo -= Decimal(total_pago)
+    # taxa mensal -> taxa diária composta
+    taxa_mensal = Decimal(emprestimo.taxa_juros_mensal) / Decimal(100)
+    taxa_diaria = (Decimal(1) + taxa_mensal) ** (Decimal(1) / Decimal(30)) - Decimal(1)
 
-    return round(saldo, 2)
+    # aplica juros compostos
+    fator = (Decimal(1) + taxa_diaria) ** Decimal(dias)
+    valor = valor * fator
+
+    # subtrai pagamentos
+    total_pago = sum(
+        Decimal(p.valor_pago) for p in emprestimo.pagamentos.all()
+    )
+
+    return max(valor - total_pago, Decimal("0.00"))

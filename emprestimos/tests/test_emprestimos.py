@@ -5,6 +5,7 @@ from emprestimos.models import Pagamento, Emprestimo
 from emprestimos.services.calculo_saldo_devedor import calcular_saldo_devedor
 from .factories import usuario, outro_usuario, emprestimo
 
+
 @pytest.mark.django_db
 def test_usuario_pode_criar_emprestimo(usuario):
     client = APIClient()
@@ -62,7 +63,6 @@ def test_usuario_pode_fazer_pagamento(usuario, emprestimo):
 
 @pytest.mark.django_db
 def test_saldo_devedor_é_atualizado(usuario):
-    # Criar empréstimo com IOF e seguro
     emprestimo = Emprestimo.objects.create(
         usuario=usuario,
         valor_nominal=1000,
@@ -75,23 +75,21 @@ def test_saldo_devedor_é_atualizado(usuario):
         data_solicitacao=date.today() - timedelta(days=30)
     )
 
-    # Criar pagamento parcial
     Pagamento.objects.create(
         emprestimo=emprestimo,
         data_pagamento=date.today(),
         valor_pago=200.00
     )
 
-    saldo = calcular_saldo_devedor(emprestimo)
+    saldo = float(calcular_saldo_devedor(emprestimo))
 
-    # Valor aproximado considerando juros compostos pro-rata dia, IOF e seguro
-    assert float(saldo) > 0
-    assert float(saldo) != float(emprestimo.valor_nominal)  # confirmou que cálculo foi aplicado
+    # 1000 + juros (~1100) + IOF + seguro - 200
+    assert saldo > 800
+    assert saldo < 1000
 
 
 @pytest.mark.django_db
 def test_saldo_devedor_juros_pro_rata_dia(usuario):
-    # Teste específico de juros pro-rata dia + IOF + seguro
     emprestimo = Emprestimo.objects.create(
         usuario=usuario,
         valor_nominal=1000,
@@ -110,6 +108,8 @@ def test_saldo_devedor_juros_pro_rata_dia(usuario):
         valor_pago=200
     )
 
-    saldo = calcular_saldo_devedor(emprestimo)
+    saldo = float(calcular_saldo_devedor(emprestimo))
 
-    assert saldo > 0
+    # Em 15 dias o juros é menor que 30 dias
+    assert saldo > 850
+    assert saldo < 1000

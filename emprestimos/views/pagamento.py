@@ -32,7 +32,10 @@ class PagamentoCreateAPIView(APIView):
         serializer = PagamentoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        emprestimo = serializer.validated_data["emprestimo"]
+        emprestimo = (
+            serializer.validated_data["emprestimo"]
+        )
+
         if emprestimo.usuario != request.user:
             return Response({"detail": "Não autorizado"}, status=403)
 
